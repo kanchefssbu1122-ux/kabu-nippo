@@ -126,7 +126,17 @@ h1{font:300 clamp(30px,4.4vw,50px)/1.12 "Inter Tight","Noto Sans JP",sans-serif;
 
 <style>
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,44px)}
-@media(max-width:860px){.cols{grid-template-columns:1fr}}
+@media(max-width:860px){.cols{grid-template-columns:1fr}.cols h2{display:none}.cols[data-tab=jp] #colWorld,.cols[data-tab=world] #colJp{display:none}}
+.tabs{display:none}
+@media(max-width:860px){.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;position:sticky;top:0;z-index:10;background:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 8px) 0 8px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:transparent;border-radius:8px;font:500 17px "Inter Tight","Noto Sans JP",sans-serif;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--up)}}
+.term{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:0;border-radius:0;border-bottom:1px dashed var(--up);cursor:help}
+.term:hover{color:var(--up)}
+.sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:min(520px,calc(100vw - 24px));z-index:40;background:var(--panel);border:1px solid var(--mute);border-radius:14px;padding:16px 18px 18px;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.sheet h4{font:700 18px/1.3 "Noto Sans JP",sans-serif;margin:0 0 6px;padding-right:48px}
+.sheet p{margin:0;color:var(--soft);font-size:16px}
+.sheet button{position:absolute;top:8px;right:8px;min-width:44px;padding:0;border:0;background:transparent;font-size:22px;color:var(--mute)}
 .cols h2{font:500 24px/1.2 "Inter Tight","Noto Sans JP",sans-serif;margin:0 0 6px;padding-bottom:10px;border-bottom:2px solid var(--ink)}
 .nw{padding:20px 0 22px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
 .nw h3{font:700 19px/1.4 "Noto Sans JP",sans-serif;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
@@ -143,9 +153,15 @@ h1{font:300 clamp(30px,4.4vw,50px)/1.12 "Inter Tight","Noto Sans JP",sans-serif;
 .src a{margin-right:12px;overflow-wrap:anywhere}
 </style>
 <section class="band" id="newsband" hidden style="padding-top:12px">
- <div class="wrap cols">
-  <div><h2>日本</h2><div id="jp"></div></div>
-  <div><h2>世界</h2><div id="world"></div></div>
+ <div class="wrap">
+  <div class="tabs" role="tablist" aria-label="ニュースの地域">
+   <button type="button" role="tab" id="tabJp" data-t="jp" aria-selected="true" aria-controls="colJp">日本</button>
+   <button type="button" role="tab" id="tabWorld" data-t="world" aria-selected="false" aria-controls="colWorld">世界</button>
+  </div>
+ </div>
+ <div class="wrap cols" id="cols" data-tab="jp">
+  <div id="colJp" role="tabpanel" aria-labelledby="tabJp"><h2>日本</h2><div id="jp"></div></div>
+  <div id="colWorld" role="tabpanel" aria-labelledby="tabWorld"><h2>世界</h2><div id="world"></div></div>
  </div>
 </section>
 
@@ -183,8 +199,10 @@ h1{font:300 clamp(30px,4.4vw,50px)/1.12 "Inter Tight","Noto Sans JP",sans-serif;
 <section class="band ev" id="evband" hidden>
  <div class="wrap"><h2>この先の注目日程</h2><ul id="ev"></ul></div>
 </section>
+<div id="sheet" class="sheet" role="dialog" aria-modal="false" aria-labelledby="shT" hidden><h4 id="shT"></h4><p id="shD"></p><button type="button" id="shX" aria-label="閉じる">×</button></div>
 <footer class="band foot">
  <div class="wrap">
+  <p>点線の付いた言葉をタップすると、意味が表示されます。</p>
   <p>毎朝、東証の取引開始前に日本と世界のニュースを3本ずつ選び、要約と株価への影響の見立てを載せます。影響の向きと強さはClaudeによる評価で、外れることもあります。</p>
   <p>投資助言ではありません。売買の判断はご自身で、元の記事や公式発表も確かめてください。</p>
   <p id="gen"></p>
@@ -202,6 +220,89 @@ const cls=x=>x==='up'||x>0?'u':x==='down'||x<0?'d':'m';
 const arrow=x=>x==='up'||x>0?'▲':x==='down'||x<0?'▼':'◆';
 const word=s=>s>=2?'強い押し上げ':s>0?'押し上げ':s<=-2?'強い下押し':s<0?'下押し':'方向感まちまち';
 let briefs=[],cur=null;
+const GL={
+'日経平均':'東証プライムの代表的な225銘柄の株価から計算する指数。値段の高い株（値がさ株）の動きが強く反映される。',
+'TOPIX':'東証株価指数。東証プライムなどの銘柄を時価総額の大きさで重みづけした指数で、日本株全体の動きを表す。',
+'NYダウ':'米国の代表的な30社の株価から計算する指数。ダウ平均とも呼ぶ。',
+'ナスダック':'米国のハイテク企業が多く上場する市場、またその総合指数。ハイテク株の勢いを見る目安。',
+'S&P500':'米国の主要500社でつくる株価指数。米国株全体の動きを見る代表的な指標。',
+'SOX指数':'米国の主な半導体関連企業でつくる指数。日本の半導体株の値動きにも強く影響する。',
+'米10年債利回り':'米国政府が10年でお金を返す国債の金利。世界の長期金利の基準で、上がると株、特にハイテク株の重しになりやすい。',
+'長期金利':'10年物国債など、返済期間の長い借金の金利。住宅ローンや企業の借入コストに影響する。',
+'政策金利':'中央銀行（日銀やFRB）が景気や物価を調整するために決める基準の金利。',
+'利上げ':'中央銀行が政策金利を引き上げること。物価上昇を抑える効果がある一方、景気や株価には重しになりやすい。',
+'利下げ':'中央銀行が政策金利を引き下げること。お金を借りやすくして景気を支える。',
+'FOMC':'米連邦公開市場委員会。FRBが年8回開き、米国の政策金利を決める会合。',
+'FRB':'米連邦準備制度理事会。米国の中央銀行にあたり、政策金利などを決める。',
+'日銀':'日本銀行。日本の中央銀行で、政策金利の決定や物価の安定を担う。',
+'金融政策決定会合':'日銀が政策金利などの金融政策を決める会合。年8回開かれる。',
+'為替介入':'急な円安や円高を抑えるため、政府・日銀が市場で円やドルを売買すること。',
+'協調介入':'複数の国の当局が足並みをそろえて行う為替介入。単独より効果が大きいとされる。',
+'円安':'円の価値がほかの通貨に対して下がること。輸出企業の利益には追い風、輸入品の値上がりにつながる。',
+'円高':'円の価値がほかの通貨に対して上がること。輸出企業には逆風、輸入品は安くなる。',
+'日米金利差':'日本と米国の金利の差。差が大きいほど金利の高いドルが買われ、円安になりやすい。',
+'利ざや':'銀行が貸すときの金利と、預金などで払う金利の差。銀行のもうけの元になる。',
+'グロース株':'今の利益より将来の成長への期待で買われている株。ハイテク株に多く、金利上昇に弱い。',
+'バリュー株':'利益や資産に比べて株価が割安とされる株。銀行株などに多い。',
+'値がさ株':'1株の値段が高い株。日経平均は値がさ株の動きに大きく左右される。',
+'寄与度':'ある銘柄の値動きが、日経平均などの指数を何円（何ポイント）動かしたかを表す数字。',
+'空売り比率':'売買のうち、空売り（借りた株を先に売り、後で買い戻す取引）が占める割合。高いと、後の買い戻しで株価が急に上がることがある。',
+'空売り':'株を借りて先に売り、値下がりした後に買い戻して差額で利益を得る取引。',
+'買い戻し':'空売りしていた株を買い戻すこと。まとまると株価を押し上げる。',
+'利益確定売り':'値上がりした株を売って、利益を確定させること。急上昇の後に出やすい。',
+'材料出尽くし':'好材料が発表され、それ以上の期待がなくなること。良い内容でも株価が下がることがある。',
+'織り込み済み':'予想されていた出来事が、すでに株価に反映されていること。実際に起きても株価はあまり動かない。',
+'押し目買い':'上昇基調の株が一時的に下がったところを狙って買うこと。',
+'続伸':'前の日に続いて、株価や指数が上がること。',
+'反落':'上がっていた株価や指数が、下がりに転じること。',
+'先物':'将来の決まった日に、あらかじめ決めた値段で売買する約束の取引。株価指数先物は現物株の動きを先取りすることが多い。',
+'上方修正':'企業が、前に発表した売上や利益の見通しを引き上げること。株価の好材料になりやすい。',
+'ガイダンス':'企業が示す今後の業績の見通し。決算の数字そのものより株価を動かすことも多い。',
+'コンセンサス':'アナリストたちの業績予想の平均。決算がこれを上回るか下回るかが注目される。',
+'進捗率':'通期の業績予想に対して、ある時点までにどれだけ達成したかの割合。',
+'月次':'企業が毎月発表する売上などのデータ。小売業などで業績の先行きを見る手がかりになる。',
+'既存店売上高':'開店から一定期間たった店だけで比べた売上。新しい店の影響を除いた実力を見る指標。',
+'雇用統計':'米国で毎月発表される雇用の統計。景気と金利の行方を占う最重要指標の一つ。',
+'非農業部門雇用者数':'米雇用統計の中心となる数字。農業以外で働く人が前の月から何人増えたかを示す。',
+'CPI':'消費者物価指数。身の回りのモノやサービスの値段の動きを表し、インフレの度合いを見る。',
+'PPI':'生産者物価指数。企業どうしで取引するモノの値段の動きを表す。',
+'ISM':'米国の企業の景況感を調べた指数。50を上回ると景気が良い、下回ると悪いとされる。',
+'ドットチャート':'FOMCの参加者が予想する今後の政策金利を点で示した図。利上げ・利下げのペースの目安になる。',
+'インフレ':'モノやサービスの値段が全体的に上がり続けること。',
+'中立金利':'景気を温めも冷やしもしない金利の水準。政策金利がこれより低いと、まだ景気を支えている状態とされる。',
+'輸出規制':'安全保障などの理由で、特定の製品や技術を他国へ売ることを制限すること。',
+'半導体製造装置':'半導体をつくるための機械。日本企業が強い分野。',
+'データセンター':'大量のサーバーを置いて、ネットやAIの計算を担う施設。電力や電線、冷却設備も大量に使う。',
+'増配':'企業が株主に払う配当を増やすこと。',
+'自社株買い':'企業が自分の会社の株を市場から買うこと。1株あたりの価値が上がり、株価の支えになる。',
+'ディフェンシブ':'景気の良し悪しに業績が左右されにくい業種や株。医薬品、食品、電力など。',
+'リスク回避':'先行きへの不安から、株などの値動きの大きい資産を売り、国債や金などの安全とされる資産に資金を移すこと。',
+'暗号資産':'ビットコインなど、ネット上でやりとりされるデジタルな資産。値動きが非常に大きい。',
+'WTI':'米国産の原油の代表的な価格指標。世界の原油相場の基準になる。',
+'時価総額':'株価に発行済み株式数をかけた金額。会社全体の値段の目安。',
+'PER':'株価収益率。株価が1株あたり利益の何倍かを示し、割高・割安を見る目安。'
+};
+let GT={},TRE=null;
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function buildTerms(b){
+ const t=Object.assign({},GL);
+ (Array.isArray(b.terms)?b.terms:[]).forEach(x=>{if(x&&typeof x.term==='string'&&x.term.length>1&&typeof x.desc==='string')t[x.term]=x.desc});
+ const keys=Object.keys(t).sort((a,b)=>b.length-a.length);
+ TRE=keys.length?new RegExp(keys.map(k=>reEsc(esc(k))).join('|'),'g'):null;
+ const byEsc={};keys.forEach(k=>byEsc[esc(k)]=k);GT={t,byEsc};return GT;
+}
+function link(text,used){
+ const s=esc(text);if(!TRE||!s)return s;
+ return s.replace(TRE,m=>{const k=GT.byEsc[m];if(!k||used.has(k))return m;used.add(k);return `<button type="button" class="term" data-term="${esc(k)}">${m}</button>`});
+}
+let tab='jp';try{tab=localStorage.getItem('kabuTab')==='world'?'world':'jp'}catch(e){}
+function setTab(t,save){
+ tab=t==='world'?'world':'jp';
+ document.getElementById('cols').dataset.tab=tab;
+ document.getElementById('tabJp').setAttribute('aria-selected',String(tab==='jp'));
+ document.getElementById('tabWorld').setAttribute('aria-selected',String(tab==='world'));
+ if(save){try{localStorage.setItem('kabuTab',tab)}catch(e){}}
+}
 
 function pickFromHash(){const m=/^#d-(\d{4}-\d{2}-\d{2})$/.exec(location.hash);return m?m[1]:null}
 
@@ -238,22 +339,22 @@ function show(date){
  $('pick').textContent=fmtDate(b.date).replace(/&amp;/g,'&');$('prev').disabled=idx>=briefs.length-1;$('next').disabled=idx<=0;
  $('state').hidden=true;['head','chartband','newsband'].forEach(k=>$(k).hidden=false);
  $('ttl').textContent=b.headline||fmtDate(b.date);
- $('lede').textContent=b.lede||'';
+ GT=buildTerms(b);$('lede').innerHTML=link(b.lede,new Set());
  $('mk').innerHTML=(Array.isArray(b.markets)?b.markets:[]).map(x=>`<div><b>${esc(x.name)}</b><span>${esc(x.value)}</span><i class="${cls(x.dir)}">${arrow(x.dir)} ${esc(x.change)}</i></div>`).join('');
  const items=Array.isArray(b.items)?b.items:[];
  const lane=(r,name)=>{const xs=items.map((it,k)=>({it,k})).filter(o=>o.it.region===r);if(!xs.length)return'';
   return `<div class="lane">${name}</div>`+xs.map(({it,k})=>{const s=Math.max(-2,Math.min(2,Number(it.score)||0));const p=50+s*23;const c=cls(s);
    const l=Math.min(50,p),w=Math.abs(p-50);
-   return `<a class="row" href="#n${k}"><div class="lbl">${esc(it.short||it.title)}</div><div class="trk" title="${esc(word(s))}"><span class="bar" style="left:${l}%;width:${w}%;background:var(--${c==='u'?'up':c==='d'?'down':'mix'})"></span><span class="dot" style="left:${p}%;background:var(--${c==='u'?'up':c==='d'?'down':'mix'})"></span></div></a>`}).join('')};
+   return `<a class="row" href="#n${k}" data-k="${k}" data-r="${esc(it.region)}"><div class="lbl">${esc(it.short||it.title)}</div><div class="trk" title="${esc(word(s))}"><span class="bar" style="left:${l}%;width:${w}%;background:var(--${c==='u'?'up':c==='d'?'down':'mix'})"></span><span class="dot" style="left:${p}%;background:var(--${c==='u'?'up':c==='d'?'down':'mix'})"></span></div></a>`}).join('')};
  $('plot').innerHTML=lane('jp','日本')+lane('world','世界');
- const card=(it,k)=>{const s=Number(it.score)||0;const c=cls(s);
+ const card=(it,k)=>{const s=Number(it.score)||0;const c=cls(s);const used=new Set();
   const secs=(Array.isArray(it.sectors)?it.sectors:[]).map(x=>`<span class="${cls(x.dir)}">${arrow(x.dir)} ${esc(x.name)}</span>`).join('');
   const src=(Array.isArray(it.sources)?it.sources:[]).map(x=>{const u=safeUrl(x.url);return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.name||'出典')}</a>`:esc(x.name)}).join('');
   return `<article class="nw" id="n${k}"><h3><span class="badge ${c}">${arrow(s)} ${esc(word(s))}</span><span>${esc(it.title)}</span></h3>
-   <p class="sum">${esc(it.summary)}</p>
-   <div class="imp"><b>株価への影響${it.scope?' · '+esc(it.scope):''}</b><p>${esc(it.impact)}</p></div>
+   <p class="sum">${link(it.summary,used)}</p>
+   <div class="imp"><b>株価への影響${it.scope?' · '+esc(it.scope):''}</b><p>${link(it.impact,used)}</p></div>
    ${secs?`<div class="secs">${secs}</div>`:''}
-   ${it.watch?`<p class="watch">見るべき点：${esc(it.watch)}</p>`:''}
+   ${it.watch?`<p class="watch">見るべき点：${link(it.watch,used)}</p>`:''}
    ${src?`<p class="src">出典 ${src}</p>`:''}</article>`};
  $('jp').innerHTML=items.map((it,k)=>it.region==='jp'?card(it,k):'').join('');
  $('world').innerHTML=items.map((it,k)=>it.region==='world'?card(it,k):'').join('');
@@ -261,13 +362,13 @@ function show(date){
  $('erband').hidden=!er;
  if(er){
   $('erphase').textContent=er.phase||'決算シーズン';
-  $('ertrend').textContent=er.trend||'';
+  $('ertrend').innerHTML=link(er.trend,new Set());
   $('erpicks').innerHTML=(Array.isArray(er.picks)?er.picks:[]).map(p=>{
    const src=(Array.isArray(p.sources)?p.sources:[]).map(x=>{const u=safeUrl(x.url);return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.name||'出典')}</a>`:esc(x.name)}).join('');
-   return `<article class="pk"><h3><span>${esc(p.name)}</span><small>${esc(p.code||'')}${p.sector?' · '+esc(p.sector):''}</small></h3>
+   const used=new Set();return `<article class="pk"><h3><span>${esc(p.name)}</span><small>${esc(p.code||'')}${p.sector?' · '+esc(p.sector):''}</small></h3>
     ${p.date?`<p class="when">決算発表 ${esc(p.date)}</p>`:''}
-    <p><b class="u">▲ 好材料</b> ${esc(p.catalyst)}</p>
-    ${p.basis?`<p>根拠：${esc(p.basis)}</p>`:''}
+    <p><b class="u">▲ 好材料</b> ${link(p.catalyst,used)}</p>
+    ${p.basis?`<p>根拠：${link(p.basis,used)}</p>`:''}
     ${p.risk?`<p class="risk">注意点：${esc(p.risk)}</p>`:''}
     ${src?`<p class="src">出典 ${src}</p>`:''}</article>`}).join('');
  }
@@ -278,6 +379,15 @@ function show(date){
  const h='#d-'+b.date;if(location.hash!==h&&!/^#n\d$/.test(location.hash))history.replaceState(null,'',h);
 }
 function step(d){const i=briefs.findIndex(b=>b.date===cur);const j=i+d;if(briefs[j]){location.hash='d-'+briefs[j].date}}
+setTab(tab,false);
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{setTab(b.dataset.t,true);const t=$('tabJp');const top=t.closest('.wrap').getBoundingClientRect().top;if(top<0)$('cols').scrollIntoView({block:'start'})}));
+$('plot').addEventListener('click',e=>{const a=e.target.closest('a.row');if(!a)return;e.preventDefault();setTab(a.dataset.r,true);const el=$('n'+a.dataset.k);if(el){const tb=document.querySelector('.tabs');const off=(tb&&tb.offsetHeight?tb.offsetHeight:0)+12;window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-off,behavior:'smooth'})}});
+const sheet=$('sheet');
+function openTerm(k){const d=GT.t&&GT.t[k];if(!d)return;$('shT').textContent=k;$('shD').textContent=d;sheet.hidden=false;$('shX').focus({preventScroll:true})}
+function closeTerm(){sheet.hidden=true}
+document.addEventListener('click',e=>{const b=e.target.closest('.term');if(b){e.stopPropagation();openTerm(b.dataset.term);return}if(!sheet.hidden&&!e.target.closest('#sheet'))closeTerm()},true);
+$('shX').addEventListener('click',closeTerm);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeTerm()});
 $('prev').addEventListener('click',()=>step(1));
 $('next').addEventListener('click',()=>step(-1));
 $('pick').addEventListener('click',e=>{e.stopPropagation();$('cal').hidden?openCal():closeCal(false)});

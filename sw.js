@@ -1,4 +1,4 @@
-const SHELL = 'kabu-shell-v1';
+const SHELL = 'kabu-shell-v2';
 const DATA = 'kabu-data-v1';
 const SHELL_FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
