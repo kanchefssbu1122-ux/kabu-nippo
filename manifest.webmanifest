@@ -1,0 +1,17 @@
+{
+  "name": "株価インパクト日報",
+  "short_name": "株価日報",
+  "description": "株価への影響が大きい日本と世界のニュースを毎朝6本、要約と影響の解説つきで届けます。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a0f1f",
+  "theme_color": "#1a0f1f",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

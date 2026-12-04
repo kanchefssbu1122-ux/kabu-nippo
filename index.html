@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>株価インパクト日報</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="theme-color" content="#1a0f1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="株価日報">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;700&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a trading desk's morning sheet, dense and calm
+   IDEA the pre-open briefing a desk prints before 9:00, ranked by market impact
+   PICTURE impact dot plot: six stories placed on a bearish-to-bullish scale, Japan and world lanes
+   COLOUR plum-black ground, white ink, rose for upward pressure, dusk for downward pressure
+   TYPE Inter Tight 300 large for figures and title + Inter / Noto Sans JP for text
+   LAYOUT laptop: title and market figures across, chart full width beneath; phone: stacked title, chart, figures */
+:root{color-scheme:dark;--bg:#1a0f1f;--ink:#fff;--soft:#cbbfd3;--mute:#9a8ca5;--line:#3a2b42;--panel:#22162a;--up:#ff8fa3;--down:#a996c4;--mix:#e7dcec}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.65 Inter,"Noto Sans JP","Hiragino Sans",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header.band{padding-top:max(clamp(24px,3.5vw,52px),calc(env(safe-area-inset-top,0px) + 12px))}
+footer.band{padding-bottom:max(clamp(24px,3.5vw,52px),calc(env(safe-area-inset-bottom,0px) + 16px))}
+.wrap{max-width:1240px;margin:0 auto}
+a{color:var(--up)}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mute)}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--up);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:16px}
+.brand{font:700 15px/1.2 "Inter Tight","Noto Sans JP",sans-serif;color:var(--soft)}
+.nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pickw{position:relative}
+#pick{min-width:11.5em;white-space:nowrap}
+#pick::after{content:" ▾";color:var(--mute)}
+.cal{position:absolute;right:50%;transform:translateX(50%);top:calc(100% + 8px);z-index:20;width:min(320px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--mute);border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.cal-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.cal-h b{font:500 16px "Inter Tight","Noto Sans JP",sans-serif}
+.cal-h button{min-width:44px;padding:0}
+.cal-w,.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.cal-w span{font-size:13px;color:var(--mute);padding:4px 0}
+.cal-w span:first-child{color:var(--up)}
+.cal-g button,.cal-g span{min-height:40px;padding:0;border-radius:8px;font:400 15px "Inter Tight",sans-serif;display:flex;align-items:center;justify-content:center}
+.cal-g span{color:color-mix(in srgb,var(--mute) 60%,transparent)}
+.cal-g button{border:1px solid transparent;background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--ink)}
+.cal-g button:hover{border-color:var(--up)}
+.cal-g button.sel{background:var(--up);color:var(--bg);font-weight:700}
+.cal-g .today{outline:1px solid var(--soft);outline-offset:-1px}
+.cal-n{margin:8px 0 0;font-size:13px;color:var(--mute)}
+@media(max-width:600px){.nav{width:100%;justify-content:space-between}.cal{position:fixed;left:50%;right:auto;top:96px;transform:translateX(-50%)}}
+h1{font:300 clamp(30px,4.4vw,50px)/1.12 "Inter Tight","Noto Sans JP",sans-serif;letter-spacing:-.02em;margin:28px 0 12px;text-wrap:balance;max-width:24em}
+.lede{color:var(--soft);max-width:44em;margin:0 0 22px;font-size:17px}
+.mk{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.mk div{background:var(--bg);padding:12px 14px}
+.mk b{display:block;font:400 13px/1.3 Inter,"Noto Sans JP",sans-serif;color:var(--mute)}
+.mk span{display:block;font:300 clamp(22px,2.4vw,28px)/1.2 "Inter Tight",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mk i{font-style:normal;font-size:13px;white-space:nowrap}
+.u{color:var(--up)}.d{color:var(--down)}.m{color:var(--mix)}
+.state{color:var(--soft);padding:40px 0;font-size:17px}
+</style>
+<header class="band" style="padding-bottom:20px">
+ <div class="wrap">
+  <div class="top">
+   <div class="brand">株価インパクト日報 · 日本と世界のニュース6本</div>
+   <div class="nav">
+    <button id="prev" type="button" aria-label="前の日">‹ 前日</button>
+    <div class="pickw">
+     <button id="pick" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal">日付</button>
+     <div id="cal" class="cal" role="dialog" aria-label="日付を選ぶカレンダー" hidden>
+      <div class="cal-h"><button id="cprev" type="button" aria-label="前の月">‹</button><b id="cttl"></b><button id="cnext" type="button" aria-label="次の月">›</button></div>
+      <div class="cal-w"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+      <div id="cgrid" class="cal-g"></div>
+      <p class="cal-n">色の付いた日に号があります（直近1か月分）</p>
+     </div>
+    </div>
+    <button id="next" type="button" aria-label="次の日">翌日 ›</button>
+   </div>
+  </div>
+  <div id="state" class="state">今日のブリーフを読み込んでいます…</div>
+  <div id="head" hidden>
+   <h1 id="ttl"></h1>
+   <p id="lede" class="lede"></p>
+   <div id="mk" class="mk"></div>
+  </div>
+ </div>
+</header>
+
+<style>
+.chart{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:18px clamp(14px,2vw,24px) 14px}
+.ch-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-bottom:10px}
+.ch-h h2{font:500 19px/1.3 "Inter Tight","Noto Sans JP",sans-serif;margin:0}
+.ch-h p{margin:0;color:var(--mute);font-size:13px}
+.lane{font-size:13px;color:var(--mute);margin:14px 0 4px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:14px;align-items:center;padding:7px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.row:hover .lbl{color:var(--ink)}
+.lbl{font-size:14px;line-height:1.4;color:var(--soft)}
+.trk{position:relative;height:30px}
+.trk::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.trk::after{content:"";position:absolute;left:50%;top:4px;bottom:4px;width:1px;background:var(--mute)}
+.bar{position:absolute;top:50%;height:6px;margin-top:-3px;border-radius:3px;opacity:.55}
+.dot{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid var(--bg);z-index:1}
+.axis{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:14px;font-size:13px;color:var(--mute);margin-top:6px}
+.axis div:last-child{display:flex;justify-content:space-between}
+@media(max-width:600px){.row,.axis{grid-template-columns:1fr;gap:2px}.axis div:first-child{display:none}}
+</style>
+<section class="band" id="chartband" hidden style="padding-top:0">
+ <div class="wrap chart">
+  <div class="ch-h"><h2>どの方向に、どれだけ効くか</h2><p>中央線より右は株価の押し上げ要因、左は下押し要因（Claudeの評価）</p></div>
+  <div id="plot"></div>
+  <div class="axis"><div></div><div><span>◀ 強い下押し</span><span>中立</span><span>強い押し上げ ▶</span></div></div>
+ </div>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,44px)}
+@media(max-width:860px){.cols{grid-template-columns:1fr}}
+.cols h2{font:500 24px/1.2 "Inter Tight","Noto Sans JP",sans-serif;margin:0 0 6px;padding-bottom:10px;border-bottom:2px solid var(--ink)}
+.nw{padding:20px 0 22px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+.nw h3{font:700 19px/1.4 "Noto Sans JP",sans-serif;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
+.badge{flex:none;font:600 13px/1 Inter,"Noto Sans JP",sans-serif;padding:5px 8px;border-radius:6px;white-space:nowrap}
+.badge.u{background:color-mix(in srgb,var(--up) 18%,transparent)}.badge.d{background:color-mix(in srgb,var(--down) 22%,transparent)}.badge.m{background:color-mix(in srgb,var(--mix) 14%,transparent)}
+.nw p{margin:0 0 10px}
+.sum{color:var(--soft)}
+.imp{border-left:3px solid var(--mute);padding-left:12px}
+.imp b{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.secs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.secs span{font-size:13px;border:1px solid var(--line);border-radius:20px;padding:3px 10px;white-space:nowrap}
+.watch{font-size:14px;color:var(--soft)}
+.src{font-size:13px;color:var(--mute);margin:0}
+.src a{margin-right:12px;overflow-wrap:anywhere}
+</style>
+<section class="band" id="newsband" hidden style="padding-top:12px">
+ <div class="wrap cols">
+  <div><h2>日本</h2><div id="jp"></div></div>
+  <div><h2>世界</h2><div id="world"></div></div>
+ </div>
+</section>
+
+<style>
+.er{border-top:1px solid var(--line)}
+.er h2{font:500 24px/1.2 "Inter Tight","Noto Sans JP",sans-serif;margin:0 0 6px}
+.er .phase{display:inline-block;font-size:13px;color:var(--bg);background:var(--up);border-radius:6px;padding:3px 8px;margin-bottom:10px;white-space:nowrap}
+.er .trend{color:var(--soft);max-width:52em;margin:0 0 18px}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:14px}
+.pk{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px 18px}
+.pk h3{font:700 17px/1.4 "Noto Sans JP",sans-serif;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.pk h3 small{font:400 13px Inter,sans-serif;color:var(--mute);white-space:nowrap}
+.pk .when{font-size:13px;color:var(--up);margin:0 0 8px}
+.pk p{margin:0 0 8px;font-size:15px}
+.pk .risk{color:var(--mute);font-size:14px}
+</style>
+<section class="band er" id="erband" hidden>
+ <div class="wrap">
+  <h2>決算シーズンの好材料</h2>
+  <span class="phase" id="erphase"></span>
+  <p class="trend" id="ertrend"></p>
+  <div class="picks" id="erpicks"></div>
+ </div>
+</section>
+
+<style>
+.ev{border-top:1px solid var(--line)}
+.ev h2{font:500 22px/1.2 "Inter Tight","Noto Sans JP",sans-serif;margin:0 0 12px}
+.ev ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:4px 32px}
+.ev li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ev li b{font:500 15px "Inter Tight",sans-serif;white-space:nowrap;color:var(--up)}
+.foot{color:var(--mute);font-size:13px;line-height:1.7}
+.foot p{margin:0 0 6px;max-width:60em}
+</style>
+<section class="band ev" id="evband" hidden>
+ <div class="wrap"><h2>この先の注目日程</h2><ul id="ev"></ul></div>
+</section>
+<footer class="band foot">
+ <div class="wrap">
+  <p>毎朝、東証の取引開始前に日本と世界のニュースを3本ずつ選び、要約と株価への影響の見立てを載せます。影響の向きと強さはClaudeによる評価で、外れることもあります。</p>
+  <p>投資助言ではありません。売買の判断はご自身で、元の記事や公式発表も確かめてください。</p>
+  <p id="gen"></p>
+ </div>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>typeof u==='string'&&u.startsWith('https://')?u:'';
+const WD=['日','月','火','水','木','金','土'];
+const fmtDate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return esc(s);const d=new Date(+m[1],+m[2]-1,+m[3]);return `${+m[1]}年${+m[2]}月${+m[3]}日(${WD[d.getDay()]})`};
+const cls=x=>x==='up'||x>0?'u':x==='down'||x<0?'d':'m';
+const arrow=x=>x==='up'||x>0?'▲':x==='down'||x<0?'▼':'◆';
+const word=s=>s>=2?'強い押し上げ':s>0?'押し上げ':s<=-2?'強い下押し':s<0?'下押し':'方向感まちまち';
+let briefs=[],cur=null;
+
+function pickFromHash(){const m=/^#d-(\d{4}-\d{2}-\d{2})$/.exec(location.hash);return m?m[1]:null}
+
+const pad=n=>String(n).padStart(2,'0');
+const ymd=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+let calY=0,calM=0;
+function renderList(){if(!$('cal').hidden)drawCal()}
+function monthKey(s){return s.slice(0,7)}
+function drawCal(){
+ const have=new Set(briefs.map(b=>b.date));
+ const months=briefs.map(b=>monthKey(b.date)).sort();
+ const lo=months[0]||'',hi=months[months.length-1]||'';
+ const key=`${calY}-${pad(calM+1)}`;
+ $('cttl').textContent=`${calY}年${calM+1}月`;
+ $('cprev').disabled=!lo||key<=lo;$('cnext').disabled=!hi||key>=hi;
+ const first=new Date(calY,calM,1).getDay(),days=new Date(calY,calM+1,0).getDate();
+ const t=new Date(),today=ymd(t.getFullYear(),t.getMonth(),t.getDate());
+ let h='';for(let i=0;i<first;i++)h+='<span aria-hidden="true"></span>';
+ for(let d=1;d<=days;d++){const s=ymd(calY,calM,d);const tc=s===today?' today':'';
+  h+=have.has(s)?`<button type="button" data-d="${s}" class="${s===cur?'sel':''}${tc}" aria-label="${fmtDate(s)}"${s===cur?' aria-current="date"':''}>${d}</button>`:`<span class="${tc.trim()}">${d}</span>`}
+ $('cgrid').innerHTML=h;
+}
+function openCal(){
+ const m=/^(\d{4})-(\d{2})/.exec(cur||'');const t=new Date();
+ calY=m?+m[1]:t.getFullYear();calM=m?+m[2]-1:t.getMonth();
+ $('cal').hidden=false;$('pick').setAttribute('aria-expanded','true');drawCal();
+ const s=$('cgrid').querySelector('.sel')||$('cgrid').querySelector('button');if(s)s.focus();
+}
+function closeCal(back){$('cal').hidden=true;$('pick').setAttribute('aria-expanded','false');if(back)$('pick').focus()}
+function moveMonth(n){calM+=n;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}drawCal()}
+function show(date){
+ const i=briefs.findIndex(b=>b.date===date);
+ const idx=i<0?0:i;const b=briefs[idx];if(!b)return;cur=b.date;
+ $('pick').textContent=fmtDate(b.date).replace(/&amp;/g,'&');$('prev').disabled=idx>=briefs.length-1;$('next').disabled=idx<=0;
+ $('state').hidden=true;['head','chartband','newsband'].forEach(k=>$(k).hidden=false);
+ $('ttl').textContent=b.headline||fmtDate(b.date);
+ $('lede').textContent=b.lede||'';
+ $('mk').innerHTML=(Array.isArray(b.markets)?b.markets:[]).map(x=>`<div><b>${esc(x.name)}</b><span>${esc(x.value)}</span><i class="${cls(x.dir)}">${arrow(x.dir)} ${esc(x.change)}</i></div>`).join('');
+ const items=Array.isArray(b.items)?b.items:[];
+ const lane=(r,name)=>{const xs=items.map((it,k)=>({it,k})).filter(o=>o.it.region===r);if(!xs.length)return'';
+  return `<div class="lane">${name}</div>`+xs.map(({it,k})=>{const s=Math.max(-2,Math.min(2,Number(it.score)||0));const p=50+s*23;const c=cls(s);
+   const l=Math.min(50,p),w=Math.abs(p-50);
+   return `<a class="row" href="#n${k}"><div class="lbl">${esc(it.short||it.title)}</div><div class="trk" title="${esc(word(s))}"><span class="bar" style="left:${l}%;width:${w}%;background:var(--${c==='u'?'up':c==='d'?'down':'mix'})"></span><span class="dot" style="left:${p}%;background:var(--${c==='u'?'up':c==='d'?'down':'mix'})"></span></div></a>`}).join('')};
+ $('plot').innerHTML=lane('jp','日本')+lane('world','世界');
+ const card=(it,k)=>{const s=Number(it.score)||0;const c=cls(s);
+  const secs=(Array.isArray(it.sectors)?it.sectors:[]).map(x=>`<span class="${cls(x.dir)}">${arrow(x.dir)} ${esc(x.name)}</span>`).join('');
+  const src=(Array.isArray(it.sources)?it.sources:[]).map(x=>{const u=safeUrl(x.url);return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.name||'出典')}</a>`:esc(x.name)}).join('');
+  return `<article class="nw" id="n${k}"><h3><span class="badge ${c}">${arrow(s)} ${esc(word(s))}</span><span>${esc(it.title)}</span></h3>
+   <p class="sum">${esc(it.summary)}</p>
+   <div class="imp"><b>株価への影響${it.scope?' · '+esc(it.scope):''}</b><p>${esc(it.impact)}</p></div>
+   ${secs?`<div class="secs">${secs}</div>`:''}
+   ${it.watch?`<p class="watch">見るべき点：${esc(it.watch)}</p>`:''}
+   ${src?`<p class="src">出典 ${src}</p>`:''}</article>`};
+ $('jp').innerHTML=items.map((it,k)=>it.region==='jp'?card(it,k):'').join('');
+ $('world').innerHTML=items.map((it,k)=>it.region==='world'?card(it,k):'').join('');
+ const er=b.earnings&&b.earnings.active?b.earnings:null;
+ $('erband').hidden=!er;
+ if(er){
+  $('erphase').textContent=er.phase||'決算シーズン';
+  $('ertrend').textContent=er.trend||'';
+  $('erpicks').innerHTML=(Array.isArray(er.picks)?er.picks:[]).map(p=>{
+   const src=(Array.isArray(p.sources)?p.sources:[]).map(x=>{const u=safeUrl(x.url);return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.name||'出典')}</a>`:esc(x.name)}).join('');
+   return `<article class="pk"><h3><span>${esc(p.name)}</span><small>${esc(p.code||'')}${p.sector?' · '+esc(p.sector):''}</small></h3>
+    ${p.date?`<p class="when">決算発表 ${esc(p.date)}</p>`:''}
+    <p><b class="u">▲ 好材料</b> ${esc(p.catalyst)}</p>
+    ${p.basis?`<p>根拠：${esc(p.basis)}</p>`:''}
+    ${p.risk?`<p class="risk">注意点：${esc(p.risk)}</p>`:''}
+    ${src?`<p class="src">出典 ${src}</p>`:''}</article>`}).join('');
+ }
+ const ev=Array.isArray(b.events)?b.events:[];
+ $('evband').hidden=!ev.length;
+ $('ev').innerHTML=ev.map(e=>`<li><b>${esc(e.when)}</b><span>${esc(e.what)}</span></li>`).join('');
+ $('gen').textContent=b.generatedAt?`この号の作成：${b.generatedAt}`:'';
+ const h='#d-'+b.date;if(location.hash!==h&&!/^#n\d$/.test(location.hash))history.replaceState(null,'',h);
+}
+function step(d){const i=briefs.findIndex(b=>b.date===cur);const j=i+d;if(briefs[j]){location.hash='d-'+briefs[j].date}}
+$('prev').addEventListener('click',()=>step(1));
+$('next').addEventListener('click',()=>step(-1));
+$('pick').addEventListener('click',e=>{e.stopPropagation();$('cal').hidden?openCal():closeCal(false)});
+$('cprev').addEventListener('click',()=>moveMonth(-1));
+$('cnext').addEventListener('click',()=>moveMonth(1));
+$('cgrid').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;closeCal(true);location.hash='d-'+b.dataset.d});
+$('cal').addEventListener('click',e=>e.stopPropagation());
+document.addEventListener('click',()=>{if(!$('cal').hidden)closeCal(false)});
+window.addEventListener('hashchange',()=>{const d=pickFromHash();if(d&&d!==cur)show(d)});
+document.addEventListener('keydown',e=>{if(!$('cal').hidden){if(e.key==='Escape')closeCal(true);return}if(e.key==='ArrowLeft')step(1);if(e.key==='ArrowRight')step(-1)});
+
+const say=t=>{$('state').hidden=false;$('state').textContent=t};
+let loading=false,lastLoad=0;
+async function load(){
+ if(loading)return;loading=true;
+ const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),10000);
+ try{
+  const r=await fetch('data/briefs.json?t='+Date.now(),{cache:'no-store',signal:ctl.signal});
+  if(!r.ok)throw new Error(r.status);
+  const j=await r.json();
+  const list=(Array.isArray(j.briefs)?j.briefs:[]).filter(b=>b&&typeof b.date==='string').sort((a,b)=>a.date<b.date?1:-1).slice(0,32);
+  lastLoad=Date.now();
+  if(!list.length){if(!briefs.length)say('まだ号がありません。毎朝の自動更新で最初の号が届きます。');return}
+  const latestChanged=!briefs.length||list[0].date!==briefs[0].date||list[0].generatedAt!==briefs[0].generatedAt;
+  const wasLatest=!cur||(briefs[0]&&cur===briefs[0].date);
+  briefs=list;renderList();
+  show(pickFromHash()||(latestChanged&&wasLatest?briefs[0].date:cur)||briefs[0].date);
+ }catch(e){
+  if(!briefs.length)say('データを読み込めませんでした。通信状況を確かめて、アプリを開き直してください。');
+ }finally{clearTimeout(timer);loading=false}
+}
+load();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastLoad>5*60*1000)load()});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+}
+</script>
+</body>
+</html>
